@@ -1,0 +1,136 @@
+---
+title: "Linear Regression with Python"
+format: html
+jupyter: python3
+---
+
+## Question 1: Linear Regression with One Predictor
+
+We will use a simple synthetic dataset where we predict `y` based on one predictor variable `x`.
+
+```{python}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import statsmodels.api as sm
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_squared_error, r2_score
+
+# Create synthetic data
+np.random.seed(42)
+x = np.random.rand(100, 1) * 10  # Feature
+y = 3.5 * x + np.random.randn(100, 1) * 2  # Target with noise
+
+# Create DataFrame
+df1 = pd.DataFrame({'x': x.flatten(), 'y': y.flatten()})
+```
+
+A.  Generate a scatter plot. Does linear regression seem to be appropriate?
+```{python}
+#| label: fig-scatter1
+#| fig-cap: 'The data seems to follow a linear trend with constant variance, so linear regression seems appropriate'
+#| layout: '[[-23.5,53,-23.5]]'
+plt.scatter(x, y)
+plt.xlabel('x')
+plt.ylabel('y')
+plt.show()
+```
+A.  Perform linear regression.
+    i.  What is the regression line?
+    ```{python}
+    x_constant = sm.add_constant(x)
+    model = sm.OLS(y, x_constant).fit()
+    print(model.summary())
+    print("Coefficients:", model.params)
+    print("Standard Errors", model.bse)
+    ```
+    
+    From our model summary, we can see that the coefficient of $\hat{\beta_1}$ is 3.408. Which implies that y has a positive linear relationship with x
+
+    i.  Generate a scatter plot with the least squares regression line.
+    ```{python}
+    #| label: fig-scatter2
+    #| fig-cap: 'Points with regression line'
+    #| layout: '[[-23.5,53,-23.5]]'
+    plt.scatter(x, y)
+    plt.xlabel('x')
+    plt.ylabel('y')
+    xPoints = np.linspace(0,10, num=100)
+    yPoints = model.params[0] + model.params[1] * xPoints
+    plt.plot(xPoints, yPoints, color='red')
+    plt.show()
+
+    ```
+    The formula for our least squares regression is as follows...
+    $$
+    \hat{y} = `{python} round(float(model.params[0]), 4)` + `{python} round(float(model.params[1]), 4)`x
+    $$
+
+
+A.  Check assumptions for linear regression.
+    i.  Residual plots.
+        *   Residuals vs predictor (i.e. independent variable)
+        ```{python}
+        
+        ```
+        *   Residuals vs fitted valyes (i.e. $\hat{y}$)
+        ```{python}
+        #| label: fig-myPlot
+        #| fig-cap: 'My figure plot...'
+        #| fig-subcap:
+        #|   - 'Plot 1'
+        #|   - 'Plot 2'
+        #|   - 'Together'
+        #| layout: '[[49,-2,49]]'
+        yPred = model.params[0] + model.params[1]*df1['x']
+        myResid = df1['y'] - yPred
+        n = df1.shape[0]
+        rss = np.sum(myResid**2)
+        rse = np.sqrt(rss / (n-2))
+        stdResid = myResid/rse
+
+        plt.scatter(df1['x'], stdResid, color = 'red')
+        plt.xlabel('x')
+        plt.ylabel('Residual')
+        plt.title('Standardized Residuals vs. Predictor')
+        plt.show()
+
+        plt.scatter(yPred, stdResid, color = 'red')
+        plt.xlabel('$\\hat{y}$')
+        plt.ylabel('Residual')
+        plt.title('Standardized Residuals vs. fitted values')
+        plt.show()
+        
+
+        ```
+
+A.  Hypothesis testing for $\beta_1$
+
+    ```{python}
+    print(model.summary())
+    ```
+
+    If we notice, the p-value of $\hat{\beta_1}$ is very low (0.000), which is sufficient evidence to reject the null hypothesis, and include $\hat{\beta_1}$ in our model
+
+A.  Report $R^2$.
+
+    ```{python}
+    print(model.rsquared)
+    print(f'This means that {round(np.sqrt(model.rsquared), 2)}% of the variance in our data can be explained by our linear') 
+    print('model. Indicating our model has strong performance.')
+    ```
+
+A.  Find the Pearsons correlation coefficient, $r$.
+    ```{python}
+    print(np.sqrt(model.rsquared))
+    ```
+    ```{python}
+    correlation = np.corrcoef(x.flatten(),y.flatten())
+    print(correlation)
+    ```
+
+
+    ```{python}
+    print('Pearson correlation coefficient: ', df1['x'].corr(df1['y'], method = 'pearson'))
+    print('Implies that there is a strong positive linear relationship between x and y.')
+    ```

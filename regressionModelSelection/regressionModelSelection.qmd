@@ -1,0 +1,294 @@
+---
+title: "Multiple Linear Regression Model Selection"
+format: html
+jupyter: python3
+---
+
+:::{#exr-sales}
+We wish to use regression to predict sales.  The following model was built assuming the following linear relationship.
+
+$$
+Y = \beta_0 + \beta_1 \cdot TV + \beta_2 \cdot Radio + \beta_3 \cdot Discount + \epsilon
+$$
+
+Here we assume that
+
+*   **TV** is the spending on advertising on television.
+*   **Radio** is the spending on advertising on the radio.
+*   **Discount** represents a price discount.
+*   **Sales** is the response variable, **Y**.
+
+```{python}
+import pandas as pd
+import statsmodels.api as sm
+import numpy as np
+
+# 1. Create a sample dataset
+# Let's imagine we are predicting 'Sales' based on 'Advertising_TV', 'Advertising_Radio', and 'Price_Discount'
+data = {
+    'TV': [230.1, 44.5, 17.2, 151.5, 180.8, 8.7, 57.5, 120.2, 8.6, 199.8, 66.1, 214.7, 23.8, 97.5, 204.1, 195.4, 67.8, 281.4, 69.2, 147.3],
+    'Radio': [37.8, 39.3, 45.9, 41.3, 10.8, 48.9, 32.8, 19.6, 2.1, 2.6, 5.8, 24.0, 35.1, 7.6, 32.9, 47.0, 36.6, 39.6, 20.5, 23.9],
+    'Discount': [69.2, 45.1, 69.3, 58.5, 58.4, 75.0, 23.3, 11.6, 1.0, 21.2, 24.2, 4.0, 65.9, 7.2, 46.2, 52.9, 114.0, 55.8, 18.3, 19.4],
+    'Sales': [22.1, 10.4, 9.3, 18.5, 12.9, 7.2, 11.8, 13.2, 4.8, 10.6, 8.6, 17.4, 9.2, 11.0, 16.0, 19.0, 14.7, 24.4, 11.3, 14.6]
+}
+df = pd.DataFrame(data)
+
+# 2. Define independent (X) and dependent (y) variables
+X = df[['TV', 'Radio', 'Discount']]
+XO = X
+y = df['Sales']
+
+# 3. Add a constant to the independent variables for the intercept term
+X = sm.add_constant(X)
+
+# 4. Fit the OLS (Ordinary Least Squares) model
+model = sm.OLS(y, X)
+results = model.fit()
+
+# 5. Print the summary of the regression results
+print(results.summary())
+```
+
+A.  Interpret the results of the multiple linear regression.
+
+        We can see that the model had an $R^2$ value of .884, indicating that our model 
+        performed strongly with all available predictors. Based on the model summary, 
+        we can can see that $\beta_3$ (the coefficient for 'Discount') has a High P-value
+        and 0 in its confidence interval, not providing enough evidence to reject the 
+        null hypothese for $beta_3$. All the other coefficients had a small P-value 
+        and did not include 0, providing sufficient evidence to reject the 
+        null hypothesis for $\beta_0$, $\beta_1$, and $\beta_2$.
+        (The constant term, 'TV', and 'Radio').
+
+B.  Use *best subset selection*.
+```{python}
+import numpy as np
+import itertools as it
+import itables
+import matplotlib.pyplot as plt
+import statsmodels.api as sm
+from mpl_toolkits.mplot3d import Axes3D
+import pandas as pd
+from itables import init_notebook_mode
+
+init_notebook_mode(all_interactive=True)
+
+
+
+
+subset_results = []
+for k in range(0, X.shape[1] + 1):
+    for c in it.combinations(XO, k):
+        X_ = X.loc[:, c] 
+        X_ = sm.add_constant(XO.loc[:, c], has_constant="add")
+        m  = sm.OLS(y, X_).fit()
+        subset_results.append({
+            "predictors": c,
+            "k": k,
+            "r2": m.rsquared,
+            "adjr2": m.rsquared_adj,
+            "aic": m.aic,
+            "bic": m.bic,
+            "model": m
+        })
+res_df = pd.DataFrame([
+    {k: v for k, v in d.items() if k != "model"} for d in subset_results
+])
+from itables import show
+
+show(res_df[["predictors", "k", "r2", "adjr2", "aic", "bic"]])
+```
+    i.  Now, form all possible two variable models. Perform multiple linear regression on each of the three models. 
+    ii. Now, form all possible one variable models. Perform (simple) linear regression on each of the three models.
+    iii.    Fit the constant model.
+    iv. What is the best model. Explain.
+    The best model appears to be the model with only 'TV' and 'Radio', as it had the highest 
+    $R^2$, the lowest AIC, and the lowest BIC. This makes sense as the only predictor this 
+    model is excluding is the predictor that we failed to reject the null hypothesis on 
+    from performing regression on the complete dataframe.
+C.  Use *backward stepwise selection*.
+
+    i.  Begin with the full model and find the best 2-variable model. Note that you will build three 2-variable models by removing 1 variable at a time.
+
+```{python}
+back_results = []
+
+for combo in it.combinations(['TV', 'Radio', 'Discount'], 2):
+    X2 = X[list(combo)]
+    X2 = sm.add_constant(X2)
+    model = sm.OLS(y, X2).fit()
+    back_results.append({
+        "predictors": combo,
+        "k": len(combo),
+        "r2": model.rsquared,
+        "adjr2": model.rsquared_adj,
+        "aic": model.aic,
+        "bic": model.bic,
+        "model": model
+    })
+b2_df = pd.DataFrame([
+    {k: v for k, v in d.items() if k != "model"} for d in back_results
+])
+show(b2_df[["predictors", "k", "r2", "adjr2", "aic", "bic"]])
+```
+Of the models with two predictors, the Model with 'TV' and 'Radio' Appears to have performed 
+the best. It had not only the highest adjusted $R^2$, but also the lowest AIC and BIC.
+
+    ii. Now, form the the best 1-variable model from the best 2-variable model.  
+    Here you only build two 1-variable models by removing 1 variable at a time.
+
+```{python}
+bor = []
+for c in it.combinations(['TV', 'Radio'], 1):
+    X1 = X[list(c)]
+    X1 = sm.add_constant(X1)
+    m = sm.OLS(y, X1).fit()
+    bor.append({
+        "predictors": c,
+        "k": len(c),
+        "r2": m.rsquared,
+        "adjr2": m.rsquared_adj,
+        "aic": m.aic,
+        "bic": m.bic,
+        "model": m
+    })
+b1_df = pd.DataFrame([
+    {k: v for k, v in d.items() if k != "model"} for d in bor
+])
+show(b1_df[["predictors", "k", "r2", "adjr2", "aic", "bic"]])
+
+```
+We can see that the model with only 'TV' outperformed the model with only 'Radio' which a much higher adjusted $R^2$, lower BIC, and lower AIC. 
+
+
+    iii.    We already have the constant model.  So, choose the best model.
+
+```{python}
+B = pd.concat([b2_df, b1_df, res_df[res_df["k"].isin([0, 3])].copy()])
+show(B[["predictors", "k", "r2", "adjr2", "aic", "bic"]])
+```
+After comparing our single predictor and two predictor models, we can see that the model with
+the two predictors 'TV' and 'Radio' performed the best. It had the highest adjusted $R^2$ and the lowest AIC and BIC score. This is consistent with our model summary
+
+    
+D.  Use *forward stepwise selection*.
+```{python}
+
+selected = []
+remaining = list(XO.columns)
+
+X0 = sm.add_constant(pd.DataFrame(index=XO.index))
+m0 = sm.OLS(y, X0).fit()
+best_model = m0
+best_score = m0.rsquared_adj
+
+
+fwd_rows = [{
+    "k": 0,
+    "added": None,
+    "predictors": tuple(selected),
+    "r2": m0.rsquared,
+    "adjr2": m0.rsquared_adj,
+    "aic": m0.aic,
+    "bic": m0.bic
+}]
+
+all_fwd_rows = [{
+    "k": 0,
+    "added": None,
+    "predictors": tuple(selected),
+    "r2": m0.rsquared,
+    "adjr2": m0.rsquared_adj,
+    "aic": m0.aic,
+    "bic": m0.bic
+}]
+
+
+while remaining:
+    step_best_var = None
+    step_best_model = None
+    step_best_score = best_score
+
+    for c in remaining:
+        cols_try = selected + [c]
+        X_try = sm.add_constant(XO.loc[:, cols_try], has_constant="add")
+        m_try = sm.OLS(y, X_try).fit()
+
+        all_fwd_rows.append({
+            "k": len(selected),
+            "predictors": tuple(cols_try),
+            "r2": m_try.rsquared,
+            "adjr2": m_try.rsquared_adj,
+            "aic": m_try.aic,
+            "bic": m_try.bic
+        })
+
+        if m_try.rsquared_adj > step_best_score:
+            step_best_score = m_try.rsquared_adj
+            step_best_var = c
+            step_best_model = m_try
+
+    if step_best_var is None:
+        break 
+
+    
+    selected.append(step_best_var)
+    remaining.remove(step_best_var)
+    best_score = step_best_score
+    best_model = step_best_model
+
+
+    if len(selected) == 1:
+        best_one_var_model = best_model
+
+    fwd_rows.append({
+        "k": len(selected),
+        "added": step_best_var,
+        "predictors": tuple(selected),
+        "r2": best_model.rsquared,
+        "adjr2": best_model.rsquared_adj,
+        "aic": best_model.aic,
+        "bic": best_model.bic
+    })
+
+fwd_df = pd.DataFrame(fwd_rows)
+all_fwd_df = pd.DataFrame(all_fwd_rows)
+print('This is all the models fit by the forward stepwise selection process')
+show(all_fwd_df[["k", "predictors", "r2", "adjr2", "aic", "bic"]])
+print('This is the best models for each number of predictors(excluding the model with \nall three predictors as it did not improve over the best two-predictor model)')
+show(fwd_df[["k", "added", "predictors", "r2", "adjr2", "aic", "bic"]])
+
+best_forward = fwd_df.iloc[-1:].copy()
+print('This is the best model from the process overall')
+show(best_forward[["k", "predictors", "adjr2", "aic", "bic"]])
+
+print("Forward Stepwise — selected predictors (in order):", selected)
+print("Final adjR^2:", best_model.rsquared_adj)
+
+
+
+```
+    i.  We already have the constant model. Nothing to do here.
+    ii. Choose the best 1-variable model.
+        If we reference the tables above, we can see that the model with only 'TV' had a 
+        greater adjusted $R^2$, a lower AIC, and a lower BIC than the other two single 
+        predictor models. Leaving the model with only 'TV' as the strongest single 
+        predictor model. We can see from the model below that  the coefficient for the 'TV'
+        variable does not have 0 in its confidence interval and a p-value of practically 0,
+        meaning we have sufficient evidence to reject the null hypothesis for this predictor.
+```{python}
+print(best_one_var_model.summary())
+```
+    iii.    Using the best 1-variable model, find the best 2-variable model (you only build 2 models since there are only two variables left).
+        The best two variable model was the the model with only 'TV' and 'Radio', as it had 
+        the highest $R^2$, lowest AIC, and lowest BIC. Both of these predictors don't 
+        have 0 in their confidence intervals and have a p-value of practically 0, 
+        meaning we have evidence to reject the null hypothesis for for both predictors.
+```{python}
+print(best_model.summary())
+```
+    iv. We already have the full model. So, choose the best model.
+    The best model was the model with only 'TV' and 'Radio', as it had the highest $R^2$, lowest AIC, and lowest BIC of all the models. As just discussed, we have evidence to reject the null hypothesis for all its predictors. As opposed to the model with all three predictors, who had a predictor where we failed to reject the null hypothesis (the 'Discount' predictor).
+E.  Did you arrive at the same *best* model?
+    Yes, this matches the result from best subset selection and backward stepwise selection. Meaning we have evidence that the model with only 'TV' and 'Radio' is truly the best model, since we consistently get the same result.
+:::

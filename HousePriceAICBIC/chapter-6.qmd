@@ -1,0 +1,221 @@
+---
+format: 
+    pdf:
+      documentclass: report
+      papersize: letter
+      toc: true
+      toc-depth: 3
+      lof: true
+      lot: true
+      number-sections: true
+      number-depth: 3
+      geometry:
+        - margin=1in
+      colorlinks: true
+      header-includes:
+        - \usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+        - \usepackage{amsmath}
+---
+
+\setcounter{chapter}{5}
+
+# Linear Model Selection and Regularization
+
+Keith E. Emmert
+
+---
+
+Recall that we are using multiple linear regression to estimate $p+1$ parameters in 
+
+$$
+Y = \beta_0 + \beta_1 X_1 + \cdots + \beta_p X_p + \epsilon.
+$$
+
+Other fitting procedures can yield better *prediction accuracy* and *model interpretability*.
+
+*   **Prediction accuracy**: Provided that the true relationship between the *response* and the *predictors* is approximately linear, then the *least squares estimates* will have low bias.
+    *   If $n \gg p$, then the least squares estimates tend to have low variance.
+    *   If $n$ is a little larger than $p$, then there is larger variance in the predictors, resulting in overfitting and poor predictions.
+    *   If $p> n$, then there are infinitely many coefficient estimates and will give poor predictions.
+*   **Model interpretability**: Some or many of the variables used in the multiple regression model are not associated with the response.
+    *   Including such *irrelevant* variables leads to greater complexity in the model.
+*   **Subset selection** This involves identifying a subset of the $p$ predictors for least squares.
+*   **Shrinkage** or **Regularization** This involves fitting a model involving all $p$ predictors.
+    *   Estimated coefficients are shrunken towards zero relative to the elast squares estimates.
+    *   This shrinkage reduces variance.
+    *   Some of the coefficients may become zero and can induce *shrinkage*.
+*   **Dimension reduction** This involves *projecting* the $p$ predictors into an $M$-dimensional subspace where the dimension of the space satisfies $M < p$.
+    *   This can be achieved using *linear combinations*or *projections* of some of the variables.
+    *   These $M$ projections are used as predictors for linear regression.
+    *   Interpretations of a projection may be difficult.
+
+
+
+## Subset Selection
+
+### Best Subset Selection
+
+:::{#def-bestSubsetSelection}
+To perform **best subset selection**, we fit a separate least squares regression for each possible comgination of $p$ predictors.  We then choose the *best* model from the $2^p$ models created.
+:::
+
+\begin{algorithm}[H]
+\DontPrintSemicolon
+\SetAlgoLined
+\BlankLine
+Let $\mathcal{M}_0$ denote the null model which contains no predictors. This predicts the sample mean for each observation.\;
+\BlankLine
+\For{$i \gets 1$ \KwTo $p$}{
+    Fit all $\binom{p}{k}$ models containing $k$ predictors.\;
+    Pick the best of these models and call it $\mathcal{M}_k$.
+}
+\BlankLine
+Select the best model from $\mathcal{M}_0, \mathcal{M}_1, \ldots, \mathcal{M}_p$, using the prediction error on a validation set, $C_p$, AIC, BIC, or adjusted $R^2$. Can also use the cross-validatgion method.\;
+\caption{Best subset selection}
+\end{algorithm}
+
+**Problems** As variables or features increase
+
+*   $R^2$ increases monotonically
+    *   indicates low *training* error
+    *   indicates choose all predictors.
+*   $RSS$ decreases monotonically
+    *   indicates low *training* error
+    *   indicates choose all predictors.
+*   Need to try something else since we need a low *test* error!
+    *   $C_p$ (related to Mallows' $C_p$)
+    *   *AIC*
+    *   *BIC*
+    *   Adjusted $R^2$
+    *   Cross validation (but requires application to every fold and the validation errors are averaged to select the best value of $k$. The model $\mathcal{M}_k$ fit on the full training set is delivered.)
+*   One major problem is evaluating $2^p$ models.
+
+
+
+
+### Stepwise Selection
+
+**Forward stepwise selection**
+
+*   A large search space when ($p$ is big) can 
+    *   lead to a model which performs well on training but has poor predictive power.
+    *   lead to overfitting
+    *   high variance on estimated coeficients.
+*   *Forward stepwise selection* idea
+    *   Build an empty model $\mathcal{M}_0$.
+    *   Add the best parameter to $\mathcal{M}_k$ of the $p-k$ predictors not already used to form $\mathcal{M}_{k+1}$.
+    *   Chose the *best* model of the $\mathcal{M}_0, \ldots, \mathcal{M}_p$.
+    *   Moy not find as good a model as *Best Subset Selection* which considers all $2^p$ models.
+    *   Can be applied if the sample size $n < p$. Here, we just consider $\mathcal{M}_0, \ldots, \mathcal{M}_{n-1}$.
+    *   The number of models fitted is
+
+$$
+\sum_{k=0}^{p-1} (p-k) = 1 + \frac{p(p+1)}{2}.
+$$
+
+\begin{algorithm}[H]
+\DontPrintSemicolon
+\SetAlgoLined
+\BlankLine
+Let $\mathcal{M}_0$ denote the null model which contains no predictors. This predicts the sample mean for each observation.\;
+\BlankLine
+\For{$i \gets 0$ \KwTo $p-1$}{
+    Fit all $p-k$ models that augment the predictors in $\mathcal{M}_k$ with one of the $p-k$ predictors not already chosen.\;
+    Choose the \textit{best} among those $p-k$ models, and call it $\mathcal{M}_{k+1}$. Here, \textit{best} is defined as having smallest $RSS$ or highest $R^2$.\;
+}
+\BlankLine
+Select the best model from $\mathcal{M}_0, \mathcal{M}_1, \ldots, \mathcal{M}_p$, using the prediction error on a validation set, $C_p$, AIC, BIC, or adjusted $R^2$. Can also use the cross-validatgion method.\;
+\caption{Forward Stepwise Selection}
+\end{algorithm}
+
+
+**Backward Stepwise Selection**
+
+*   Start with the full model.
+*   Fit a new model with 1 fewer predictors by removing one predictor at a time and choosing the *best* resulting model.
+*   There are $1 + \dfrac{p(p+1)}{2}$ models fitted.
+*   It is a requirement that $n > p$.
+
+\begin{algorithm}[H]
+\DontPrintSemicolon
+\SetAlgoLined
+\BlankLine
+Let $\mathcal{M}_p$ denote the full model which contains all predictors.\;
+\BlankLine
+\For{$i \gets p$ \KwTo $1$}{
+    Consider all $k$ models that contain all but one of the predictors in $\mathcal{M}_k$, for a total of $k-1$ predictors.\;
+    Choose the \textit{best} among these $k$ models, and call it $\mathcal{M}_{k-1}$. Here \textit{best} is defined as having smallest $RSS$ or highest $R^2$.\;
+}
+\BlankLine
+Select the best model from $\mathcal{M}_0, \mathcal{M}_1, \ldots, \mathcal{M}_p$, using the prediction error on a validation set, $C_p$, AIC, BIC, or adjusted $R^2$. Can also use the cross-validation method.\;
+\caption{Backward Stepwise Selection}
+\end{algorithm}
+
+
+**Hybrid**
+
+*   Start with *forward stepwise selection*.
+*   But, after adding each new variable, perform one *backward stepwise selection*. If the resulting model is better, then use it.
+
+
+### Choosing the Optimal Model
+
+**Common approaches**
+
+*   *Indirectly* estimate the *test* error by making an *adjustment* to the *training* error to account for the bias due to overfitting.
+*   *Directly* estimate the *test* error using a validation set or a cross-validation approach.
+
+
+**Estimates of test MSE**
+
+*   $C_p$: Adds a penalty to the training $RSS$ in order to adjust for the fact that training error tends to underestimate the test error.
+$$
+C_p = \frac{1}{n} (RSS + 2 d \hat{\sigma}^2),
+$$
+    *   $\hat{\sigma}^2$ 
+        *   is the estimate of the variance of the residual error $\epsilon$.
+        *   is estimated using the full model $\mathcal{M}_p$ all predictors.
+    *   $d$ is the number of predictors currently being used to construct $\mathcal{M}_d$.
+    *   $2d\hat{\sigma}^2$ is a penalty which attempts to adjust for the corresponding decrease in training $RSS$ as new parameters are added to form new models.
+    $C_p$ is an unbiased estimate of test $MSE$.
+        *   This indicates that $C_p$ tends to take smaller values for models with a low test error.
+    *   *Mallow's* $C_p$ is $C_p' = \frac{RSS}{\hat{\sigma}^2} + 2d - n$
+        *   Note that $C_p = \dfrac{1}{n} \hat{\sigma}^2 (C_p' + n)$, and so the model which minimizes $C_p$ wuill also minimize $C_p'$.
+*   **Aidkens Information Criteria** or **AIC**
+    *   For least squares models, $AIC = C_p$ so
+$$
+AIC = \frac{1}{2} (RSS + 2 d \hat{\sigma}^2).
+$$
+*   **Bayesian Information Criteria** or $BIC$.
+    *   Looking for a low $BIC$ for a model with low test error.
+    *   For $n>7$, $\log(n)d\hat{\sigma}^2$ places larger penalties. So preference is given to smaller models. 
+    *   Again, for least squares model with $d$ predictors,
+
+    $$
+BIC = \frac{1}{n} (RSS + \log(n) d\hat{\sigma}^2.)
+    $$
+*   **Adjusted $R^2$**
+    *   Recall that 
+$$
+R^2 = 1 - \frac{RSS}{TSS} = \frac{TSS - RSS}{TSS}.
+$$
+    *   Adjusted $R^2$ for $d$ parameters is
+$$
+\text{Adjusted } R^2 = 1 - \frac{RSS/(n-d-1)}{TSS/(n-1)}.
+$$
+        *   Larger values are important to have a model with a low test error.
+        *   Note that $RSS$ always increases as new predictors are added.
+        *   $\dfrac{RSS}{n-d-1}$ may increase or decrease.
+
+
+## Shrinkage Methods
+
+
+
+
+## Dimension Reduction Methods
+
+
+
+## Considerations in High Dimensions
+
